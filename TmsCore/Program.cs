@@ -1,4 +1,5 @@
-﻿//SESIION 1
+// the main branch starts of with the codes done on session 1 
+//SESIION 1
 
 //declare the variable as nullable with '?'
 //this tells the compiler "i know can be null. i accept the responsiblity"
