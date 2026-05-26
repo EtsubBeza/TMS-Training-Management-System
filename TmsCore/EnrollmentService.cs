@@ -10,8 +10,8 @@ public class EnrollmentService
         if (course is null)
             throw new ArgumentNullException(nameof(course));
 
-        if (course.Capacity <= 0)
-            throw new InvalidOperationException("Course is full.");
+        if (course.EnrolledCount >= course.Capacity)
+            throw new CapacityReachedException(course.Code);
 
         // TODO2: GPA classification using switch expression
         string standing = student.GPA switch

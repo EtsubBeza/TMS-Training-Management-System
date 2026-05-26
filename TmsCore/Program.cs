@@ -1,7 +1,8 @@
 ﻿//SESIION 1
-
+using System.Diagnostics;//addded in session 3
 //declare the variable as nullable with '?'
 //this tells the compiler "i know can be null. i accept the responsiblity"
+
 string? region = null;
 
 //Null-conditional Operator'?' - skip the call if null
@@ -203,3 +204,152 @@ string[] allCourses =
 
 Console.WriteLine($"\nFull curriculum: {string.Join(", ", allCourses)}");
 
+
+
+//SESSION 3
+
+
+//using System.Diagnostics;
+// Simulate 5 database calls, each taking 300ms
+// THE WRONGWAY:Blocking withThread.Sleep
+var sw =Stopwatch.StartNew();
+for (int i = 0; i < 5; i++)
+{
+Thread.Sleep(300); // Thread is HELD for 300ms cannot serve anyone else
+}
+Console.WriteLine($"Blocking sequential: {sw.ElapsedMilliseconds}ms");
+// ASYNC BUTSTILL SEQUENTIAL: Thread released, but calls are one-at-a-time
+sw.Restart();
+for (int i = 0; i < 5; i++)
+{
+await Task.Delay(300); // Thread released while waiting but still sequential
+}
+Console.WriteLine($"Async sequential: {sw.ElapsedMilliseconds}ms");
+// THE RIGHT WAY:Asyncparallel all 5 start simultaneously
+sw.Restart();
+var tasks = Enumerable.Range(0, 5).Select(_ => Task.Delay(300));
+await Task.WhenAll(tasks);
+Console.WriteLine($"Async parallel: {sw.ElapsedMilliseconds}ms");
+
+//Create a method that simulates loading a student from a database
+
+async Task<Student> FetchStudentAsync(string id)
+{
+Console.WriteLine($" Fetching {id}...");
+await Task.Delay(300); // Simulate database latency
+return new Student
+{
+Id = id,
+Name=$"Student-{id}",
+Age = 20,
+GPA=id switch
+{
+"S1" => 3.8m,
+"S2" => 2.4m,
+"S3" => 3.5m,
+"S4" => 1.9m,
+"S5" => 3.2m,
+_ =>2.5m
+}
+};
+}
+
+//add a second method that fetches a course
+
+async Task<Course> FetchCourseAsync(string code)
+{
+Console.WriteLine($" Fetching course {code}...");
+await Task.Delay(200); // Simulate database latency
+return new Course
+{
+    Code = code,
+Title = $"Course-{code}",
+Capacity = code switch
+{
+ "CRS-101" => 2,
+"CRS-201" => 30,
+"CRS-301" => 15,
+_ =>25
+}
+};
+}
+
+
+// Load in Parallel
+
+sw.Restart();
+// Start all fetches simultaneously students AND courses
+string[] studentIds = ["S1", "S2", "S3", "S4", "S5"];
+string[] courseCodes = ["CRS-101", "CRS-201", "CRS-301"];
+var studentTasks = studentIds.Select(id => FetchStudentAsync(id));
+var courseTasks = courseCodes.Select(code => FetchCourseAsync(code));
+// Both arrays load concurrently
+Student[] students1 = await Task.WhenAll(studentTasks);
+Course[] courses = await Task.WhenAll(courseTasks);
+Console.WriteLine($"\nLoaded {students1.Length} students and {courses.Length} courses in {sw.ElapsedMilliseconds}ms");
+foreach (var student1 in students)
+{
+Console.WriteLine($" {s.Name} GPA: {s.GPA}");
+}
+
+// load students in parallel, then attempt to enroll each one in a course tracking successes and failures
+
+var enrollCourse = new Course { Code = "CRS-101", Title = "C# Mastery", Capacity = 2 };
+var enrollService = new EnrollmentService();
+var enrollments = new List<EnrollmentRecord>();
+var failures = new List<string>();
+sw.Restart();
+foreach (var student in students)
+{
+try
+    {
+        var record = enrollService.ProcessRegistration(student, enrollCourse);
+        enrollCourse.EnrolledCount++;
+        enrollments.Add(record);
+        Console.WriteLine($" Enrolled: {student.Name}");
+    }
+catch (InvalidOperationException ex)
+{
+failures.Add($"{student.Name}: {ex.Message}");
+Console.WriteLine($" Rejected: {student.Name} {ex.Message}");
+}
+}
+
+try
+{
+    var overflowCourse = new Course { Code = "CRS-999", Title = "Overflow Test", Capacity = 0 };
+enrollService.ProcessRegistration(
+new Student { Id = "S99", Name = "Test", Age = 20, GPA = 3.0m },
+overflowCourse
+);
+}
+catch (CapacityReachedException ex)
+{
+Console.WriteLine($"\nDomain exception caught:");
+Console.WriteLine($" Course: {ex.CourseCode}");
+Console.WriteLine($" Message: {ex.Message}");
+}
+
+
+// Stop the timer
+sw.Stop();
+// Calculate class average GPA from loaded students
+decimal classAverage = students1.Length > 0
+? students.Average(s => s.GPA)
+: 0m;
+// Print the final report
+Console.WriteLine("\n========== ENROLLMENT SUMMARY ==========");
+Console.WriteLine($"Total students loaded:{students1.Length}");
+Console.WriteLine($"Successful enrollments: {enrollments.Count}");
+Console.WriteLine($"Failed enrollments:{failures.Count}");
+Console.WriteLine($"Class average GPA: {classAverage:F2}");
+Console.WriteLine($"Total elapsed time: {sw.ElapsedMilliseconds}ms");
+if (failures.Count > 0)
+{
+Console.WriteLine("\n--- Failure Details---");
+foreach (var failure in failures)
+{
+Console.WriteLine($" {failure}");
+}
+}
+Console.WriteLine("========================================");
